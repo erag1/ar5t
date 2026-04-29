@@ -1,0 +1,181 @@
+import json
+import time
+from datetime import datetime
+from typing import Dict, List, Any, Optional
+
+# ====================== 基础Agent父类 ======================
+class BaseAgent:
+    """所有智能体的基类"""
+    def __init__(self, name: str):
+        self.name = name
+        self.status = "idle"
+
+    def log(self, message: str):
+        print(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] [{self.name}] {message}")
+
+    def run(self, *args, **kwargs):
+        raise NotImplementedError("必须实现run方法")
+
+# ====================== 各功能Agent ======================
+
+class DataMonitorAgent(BaseAgent):
+    """数据监控Agent：抓取运营核心数据"""
+    def run(self, task: Dict) -> Dict:
+        self.status = "running"
+        self.log("开始抓取渠道数据、转化率、曝光量、互动率...")
+        
+        # 模拟真实业务数据抓取
+        monitor_result = {
+            "channel": task.get("channel", "全渠道"),
+            "exposure": 128600,
+            "click": 9420,
+            "conversion": 865,
+            "conversion_rate": 0.0918,
+            "abnormal_flag": False
+        }
+        
+        # 模拟异常检测
+        if monitor_result["conversion_rate"] < 0.05:
+            monitor_result["abnormal_flag"] = True
+            monitor_result["abnormal_msg"] = "转化率低于安全阈值"
+        
+        self.log(f"数据抓取完成：{json.dumps(monitor_result, ensure_ascii=False)}")
+        self.status = "idle"
+        return monitor_result
+
+class ContentGenerateAgent(BaseAgent):
+    """内容生成Agent：生成运营文案/素材策略"""
+    def run(self, task: Dict, monitor_data: Dict) -> str:
+        self.status = "running"
+        self.log("根据数据表现生成高转化运营文案...")
+        time.sleep(0.5)
+        
+        channel = task.get("channel")
+        template = f"""
+【{channel} 自动化运营文案】
+🔥 实时转化率：{monitor_data['conversion_rate']:.2%}
+✅ 核心卖点突出，引导立即行动
+👉 点击领取专属福利，提升转化效率
+💡 数据驱动优化，持续提升投放效果
+        """
+        self.log("文案生成完成")
+        self.status = "idle"
+        return template.strip()
+
+class StrategyOptimizeAgent(BaseAgent):
+    """策略优化Agent：长链推理 → 给出运营优化方案"""
+    def run(self, task: Dict, monitor_data: Dict, content: str) -> List[str]:
+        self.status = "running"
+        self.log("启动长链推理：数据→内容→人群→渠道→预算→优化建议")
+        
+        # 长链推理 Chain-of-Thought
+        suggestions = []
+        if monitor_data["abnormal_flag"]:
+            suggestions.append(f"异常处理：{monitor_data['abnormal_msg']}，立即暂停低效流量")
+        
+        suggestions.extend([
+            f"渠道【{task['channel']】} 点击率偏低，优化封面与标题",
+            "提高高转化时段投放占比（12:00-14:00、19:00-22:00）",
+            "针对未转化用户进行二次触达",
+            "A/B测试两组文案，择优放大投放"
+        ])
+        
+        self.log(f"长链推理完成，生成 {len(suggestions)} 条优化策略")
+        self.status = "idle"
+        return suggestions
+
+class ReportExportAgent(BaseAgent):
+    """报告生成Agent：输出完整运营报告"""
+    def run(self, all_data: Dict) -> str:
+        self.status = "running"
+        self.log("生成最终运营自动化报告...")
+        
+        report = f"""
+==================== 多Agent协同运营自动化报告 ====================
+生成时间：{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
+任务渠道：{all_data['task']['channel']}
+任务目标：{all_data['task']['target']}
+
+【一、数据监控结果】
+曝光量：{all_data['monitor_result']['exposure']}
+点击量：{all_data['monitor_result']['click']}
+转化量：{all_data['monitor_result']['conversion']}
+转化率：{all_data['monitor_result']['conversion_rate']:.2%}
+异常状态：{'存在异常' if all_data['monitor_result']['abnormal_flag'] else '正常'}
+
+【二、AI生成运营内容】
+{all_data['content']}
+
+【三、AI长链推理优化策略】
+{chr(10).join([f'• {s}' for s in all_data['suggestions']])}
+
+【四、系统结论】
+✅ 多Agent协同完成全流程自动化运营
+✅ 数据监控 → 内容生成 → 策略推理 → 报告输出 闭环完成
+==================================================================
+        """
+        self.log("报告已生成完成")
+        self.status = "idle"
+        return report.strip()
+
+# ====================== 主调度Agent（核心大脑） ======================
+class MasterSchedulerAgent(BaseAgent):
+    """主调度Agent：负责多Agent协作、任务编排、流程控制"""
+    def __init__(self):
+        super().__init__("MasterScheduler")
+        # 初始化所有子Agent
+        self.monitor = DataMonitorAgent("DataMonitor")
+        self.content = ContentGenerateAgent("ContentGenerate")
+        self.optimizer = StrategyOptimizeAgent("StrategyOptimize")
+        self.reporter = ReportExportAgent("ReportExport")
+
+    def run(self, task: Dict):
+        self.log(f"接收新任务：{task['task_name']}")
+        self.log("启动多Agent协同流程 → 数据→内容→推理→报告")
+
+        try:
+            # 1. 数据监控
+            monitor_data = self.monitor.run(task)
+            
+            # 2. 内容生成
+            content = self.content.run(task, monitor_data)
+            
+            # 3. 策略优化（长链推理）
+            suggestions = self.optimizer.run(task, monitor_data, content)
+            
+            # 4. 报告输出
+            all_data = {
+                "task": task,
+                "monitor_result": monitor_data,
+                "content": content,
+                "suggestions": suggestions
+            }
+            final_report = self.reporter.run(all_data)
+
+            # 输出最终结果
+            print("\n" + "="*80)
+            print(final_report)
+            print("="*80 + "\n")
+
+            self.log("✅ 所有Agent执行完成，任务闭环结束")
+            return final_report
+
+        except Exception as e:
+            self.log(f"❌ 任务执行失败：{str(e)}")
+            return None
+
+# ====================== 系统启动入口 ======================
+if __name__ == "__main__":
+    # 初始化总调度系统
+    agent_system = MasterSchedulerAgent()
+
+    # 真实运营任务
+    business_task = {
+        "task_id": "OPT-20250101-001",
+        "task_name": "电商全渠道自动化运营优化",
+        "channel": "抖音+小红书+视频号",
+        "target": "提升转化率、降低获客成本、自动化运营"
+    }
+
+    # 启动多Agent协同系统
+    agent_system.run(business_task)
